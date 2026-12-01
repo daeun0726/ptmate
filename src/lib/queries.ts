@@ -1,45 +1,63 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { PostgrestError } from "@supabase/supabase-js";
 import { useEffect } from "react";
 import { supabase } from "@/lib/supabase";
-import type { Meal, MealComment, Membership, Message, Profile, PtSession } from "@/lib/types";
+import type {
+  Comment,
+  Homework,
+  Meal,
+  Membership,
+  Message,
+  Profile,
+  PtSession,
+  Slot,
+  Workout,
+} from "@/lib/types";
+
+async function rows<T>(q: PromiseLike<{ data: unknown; error: PostgrestError | null }>) {
+  const { data, error } = await q;
+  if (error) throw error;
+  return data as T;
+}
+
+/** DB 함수가 던진 한국어 메시지를 그대로 보여 준다 */
+export function errText(e: unknown, fallback = "처리하지 못했어요. 다시 시도해 주세요.") {
+  const msg = (e as { message?: string })?.message ?? "";
+  return /[가-힣]/.test(msg) ? msg : fallback;
+}
+
+export async function rpc(fn: string, args: Record<string, unknown>) {
+  const { data, error } = await supabase.rpc(fn, args);
+  if (error) throw error;
+  return data;
+}
 
 export function useMemberships() {
   return useQuery({
     queryKey: ["memberships"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("memberships")
-        .select("*")
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return data as Membership[];
-    },
+    queryFn: () =>
+      rows<Membership[]>(supabase.from("memberships").select("*").order("created_at", { ascending: false })),
   });
 }
 
 export function useMembership(id: string) {
   return useQuery({
     queryKey: ["membership", id],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("memberships").select("*").eq("id", id).maybeSingle();
-      if (error) throw error;
-      return data as Membership | null;
-    },
+    queryFn: () => rows<Membership | null>(supabase.from("memberships").select("*").eq("id", id).maybeSingle()),
   });
 }
 
-/** 연결된 상대방 프로필 (RLS로 같은 PT 등록에 묶인 사람만 보인다) */
+/** 같은 PT로 묶인 사람의 프로필만 RLS로 보인다 */
 export function useProfiles(ids: (string | null | undefined)[]) {
   const list = [...new Set(ids.filter(Boolean) as string[])].sort();
   return useQuery({
     queryKey: ["profiles", list],
     enabled: list.length > 0,
     queryFn: async () => {
-      const { data, error } = await supabase.from("profiles").select("id,name,role").in("id", list);
-      if (error) throw error;
-      return Object.fromEntries((data as Profile[]).map((p) => [p.id, p]));
+      const data = await rows<Profile[]>(supabase.from("profiles").select("id,name,role").in("id", list));
+      return Object.fromEntries(data.map((p) => [p.id, p]));
     },
   });
 }
@@ -47,64 +65,84 @@ export function useProfiles(ids: (string | null | undefined)[]) {
 export function useSessions(mid: string) {
   return useQuery({
     queryKey: ["sessions", mid],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("sessions")
-        .select("*")
-        .eq("membership_id", mid)
-        .order("starts_at", { ascending: true });
-      if (error) throw error;
-      return data as PtSession[];
-    },
+    queryFn: () =>
+      rows<PtSession[]>(
+        supabase.from("sessions").select("*").eq("membership_id", mid).order("starts_at", { ascending: true }),
+      ),
   });
 }
 
-/** 트레이너 홈에서 회원별 남은 횟수 계산용 */
-export function useUsedCounts() {
+/** 트레이너 홈: PT별 일정 전체 (남은 횟수 계산용) */
+export function useAllSessions() {
   return useQuery({
-    queryKey: ["usedCounts"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("sessions")
-        .select("membership_id")
-        .eq("status", "confirmed")
-        .lt("starts_at", new Date().toISOString());
-      if (error) throw error;
-      const counts: Record<string, number> = {};
-      (data as { membership_id: string }[]).forEach(
-        (r) => (counts[r.membership_id] = (counts[r.membership_id] ?? 0) + 1),
-      );
-      return counts;
-    },
+    queryKey: ["allSessions"],
+    queryFn: () =>
+      rows<Pick<PtSession, "membership_id" | "status" | "starts_at" | "charged">[]>(
+        supabase.from("sessions").select("membership_id,status,starts_at,charged"),
+      ),
   });
 }
 
-export function usage(m: Membership, sessions: PtSession[] | number) {
-  const done =
-    typeof sessions === "number"
-      ? sessions
-      : sessions.filter((s) => s.status === "confirmed" && new Date(s.starts_at) < new Date()).length;
-  const used = m.used_before + done;
-  const booked =
-    typeof sessions === "number"
-      ? 0
-      : sessions.filter((s) => s.status === "confirmed" && new Date(s.starts_at) >= new Date()).length;
-  return { total: m.total_sessions, used, remaining: Math.max(m.total_sessions - used, 0), booked };
+export function useSlots(trainerId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["slots", trainerId],
+    enabled: !!trainerId,
+    queryFn: () =>
+      rows<Slot[]>(
+        supabase
+          .from("availability_slots")
+          .select("*")
+          .eq("trainer_id", trainerId!)
+          .gte("starts_at", new Date().toISOString())
+          .order("starts_at", { ascending: true }),
+      ),
+  });
 }
 
-export function useMessages(mid: string) {
+type UsageSession = Pick<PtSession, "status" | "starts_at" | "charged">;
+
+/**
+ * 사용 횟수 = 이미 받은 횟수
+ *           + 시작 시간이 지난 확정 일정 (취소 요청 중이던 것도 포함)
+ *           + 늦은 취소로 차감된 일정
+ */
+export function usage(m: Membership, sessions: UsageSession[]) {
+  const now = Date.now();
+  const past = (s: UsageSession) => new Date(s.starts_at).getTime() < now;
+  const done = sessions.filter(
+    (s) => (s.status === "confirmed" || s.status === "cancel_requested") && past(s),
+  ).length;
+  const charged = sessions.filter((s) => s.status === "cancelled" && s.charged).length;
+  const booked = sessions.filter(
+    (s) => (s.status === "confirmed" || s.status === "cancel_requested") && !past(s),
+  ).length;
+  const used = m.used_before + done + charged;
+  return { total: m.total_sessions, used, remaining: Math.max(m.total_sessions - used, 0), booked, charged };
+}
+
+export function useMessages(mid: string, enabled = true) {
   return useQuery({
     queryKey: ["messages", mid],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("messages")
-        .select("*")
-        .eq("membership_id", mid)
-        .order("created_at", { ascending: true })
-        .limit(500);
-      if (error) throw error;
-      return data as Message[];
-    },
+    enabled,
+    queryFn: () =>
+      rows<Message[]>(
+        supabase
+          .from("messages")
+          .select("*")
+          .eq("membership_id", mid)
+          .order("created_at", { ascending: true })
+          .limit(500),
+      ),
+  });
+}
+
+export function useComments(mid: string) {
+  return useQuery({
+    queryKey: ["comments", mid],
+    queryFn: () =>
+      rows<Comment[]>(
+        supabase.from("comments").select("*").eq("membership_id", mid).order("created_at", { ascending: true }),
+      ),
   });
 }
 
@@ -112,62 +150,107 @@ export function useMeals(mid: string) {
   return useQuery({
     queryKey: ["meals", mid],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("meals")
-        .select("*")
-        .eq("membership_id", mid)
-        .order("eaten_on", { ascending: false })
-        .order("created_at", { ascending: false })
-        .limit(120);
-      if (error) throw error;
-      const meals = data as Meal[];
-      // 사진은 비공개 버킷이라 서명된 URL을 만든다
+      const meals = await rows<Meal[]>(
+        supabase
+          .from("meals")
+          .select("*")
+          .eq("membership_id", mid)
+          .order("eaten_on", { ascending: false })
+          .order("created_at", { ascending: false })
+          .limit(120),
+      );
+      // 비공개 버킷이라 서명된 URL을 만든다
       const paths = meals.map((m) => m.photo_path).filter(Boolean) as string[];
       let urls: Record<string, string> = {};
       if (paths.length) {
-        const { data: signed } = await supabase.storage.from("meals").createSignedUrls(paths, 60 * 60);
-        urls = Object.fromEntries((signed ?? []).map((s) => [s.path, s.signedUrl]));
+        const { data } = await supabase.storage.from("meals").createSignedUrls(paths, 60 * 60);
+        urls = Object.fromEntries((data ?? []).filter((s) => s.signedUrl).map((s) => [s.path, s.signedUrl]));
       }
-      const ids = meals.map((m) => m.id);
-      let comments: MealComment[] = [];
-      if (ids.length) {
-        const { data: c } = await supabase
-          .from("meal_comments")
-          .select("*")
-          .in("meal_id", ids)
-          .order("created_at", { ascending: true });
-        comments = (c ?? []) as MealComment[];
-      }
-      return { meals, urls, comments };
+      return { meals, urls };
     },
   });
 }
 
-/** 한 PT 등록의 모든 테이블 변경을 실시간으로 받아 쿼리를 새로 고친다 */
-export function useRealtime(mid: string) {
+export function useWorkouts(mid: string) {
+  return useQuery({
+    queryKey: ["workouts", mid],
+    queryFn: () =>
+      rows<Workout[]>(
+        supabase
+          .from("workouts")
+          .select("*")
+          .eq("membership_id", mid)
+          .order("done_on", { ascending: false })
+          .order("created_at", { ascending: false })
+          .limit(200),
+      ),
+  });
+}
+
+export function useHomework(mid: string) {
+  return useQuery({
+    queryKey: ["homework", mid],
+    queryFn: () =>
+      rows<Homework[]>(
+        supabase.from("homework").select("*").eq("membership_id", mid).order("created_at", { ascending: true }),
+      ),
+  });
+}
+
+const TABLE_KEYS: Record<string, string> = {
+  messages: "messages",
+  sessions: "sessions",
+  meals: "meals",
+  workouts: "workouts",
+  homework: "homework",
+  comments: "comments",
+};
+
+/** 한 PT의 테이블 변경을 실시간으로 받아 해당 쿼리를 새로 고친다 */
+export function useRealtime(mid: string, trainerId: string | null | undefined) {
   const qc = useQueryClient();
   useEffect(() => {
-    const ch = supabase
-      .channel(`m-${mid}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "messages", filter: `membership_id=eq.${mid}` }, () =>
-        qc.invalidateQueries({ queryKey: ["messages", mid] }),
-      )
-      .on("postgres_changes", { event: "*", schema: "public", table: "sessions", filter: `membership_id=eq.${mid}` }, () =>
-        qc.invalidateQueries({ queryKey: ["sessions", mid] }),
-      )
-      .on("postgres_changes", { event: "*", schema: "public", table: "meals", filter: `membership_id=eq.${mid}` }, () =>
-        qc.invalidateQueries({ queryKey: ["meals", mid] }),
-      )
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "meal_comments" }, () =>
-        qc.invalidateQueries({ queryKey: ["meals", mid] }),
-      )
-      .subscribe();
+    let ch = supabase.channel(`m-${mid}`);
+    for (const [table, key] of Object.entries(TABLE_KEYS)) {
+      ch = ch.on(
+        "postgres_changes",
+        { event: "*", schema: "public", table, filter: `membership_id=eq.${mid}` },
+        () => {
+          qc.invalidateQueries({ queryKey: [key, mid] });
+          if (table === "sessions") qc.invalidateQueries({ queryKey: ["slots"] });
+        },
+      );
+    }
+    ch = ch.on("postgres_changes", { event: "UPDATE", schema: "public", table: "memberships", filter: `id=eq.${mid}` }, () =>
+      qc.invalidateQueries({ queryKey: ["membership", mid] }),
+    );
+    if (trainerId) {
+      ch = ch.on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "availability_slots", filter: `trainer_id=eq.${trainerId}` },
+        () => qc.invalidateQueries({ queryKey: ["slots", trainerId] }),
+      );
+    }
+    ch.subscribe();
     return () => {
       supabase.removeChannel(ch);
     };
-  }, [mid, qc]);
+  }, [mid, trainerId, qc]);
 }
 
-export async function postSystem(mid: string, uid: string, body: string) {
-  await supabase.from("messages").insert({ membership_id: mid, sender_id: uid, body, kind: "system" });
+/** 상대방에게 푸시 알림 (실패해도 앱 동작에는 영향 없음) */
+export async function notify(mid: string, body: string, tab?: string) {
+  try {
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) return;
+    await fetch("/api/notify", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      body: JSON.stringify({ membershipId: mid, body, url: `/m/${mid}${tab ? `?tab=${tab}` : ""}` }),
+      keepalive: true,
+    });
+  } catch {
+    // 알림은 부가 기능
+  }
 }

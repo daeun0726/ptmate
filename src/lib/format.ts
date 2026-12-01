@@ -25,3 +25,16 @@ export function dayDiff(iso: string) {
   const s = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   return Math.round((s(a) - s(b)) / 86400000);
 }
+
+export function fmtSets(sets: { w: number | null; r: number | null }[]) {
+  return sets
+    .filter((s) => s.w != null || s.r != null)
+    .map((s) => `${s.w ?? "-"}kg×${s.r ?? "-"}`)
+    .join(", ");
+}
+
+/** "YYYY-MM-DD" 를 로컬 자정 Date로 */
+export function dayToDate(day: string) {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}

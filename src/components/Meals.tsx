@@ -2,15 +2,19 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { fmtDate, fmtTime, localDay } from "@/lib/format";
-import { useMeals } from "@/lib/queries";
+import Comments from "@/components/Comments";
+import { dayToDate, fmtDate, fmtTime, localDay } from "@/lib/format";
+import { errText, notify, useComments, useMeals, useMembership } from "@/lib/queries";
 import { supabase } from "@/lib/supabase";
-import { MEAL_LABEL, type Meal, type MealComment, type MealType, type Profile } from "@/lib/types";
+import { MEAL_LABEL, type Comment, type Meal, type MealType, type Profile } from "@/lib/types";
 
 type Props = { mid: string; me: Profile; isTrainer: boolean; names: Record<string, string> };
 
 export default function Meals({ mid, me, isTrainer, names }: Props) {
   const { data, isPending } = useMeals(mid);
+  const { data: comments = [] } = useComments(mid);
+  const m = useMembership(mid);
+  const hasPartner = !!(isTrainer ? m.data?.member_id : m.data?.trainer_id);
   const [open, setOpen] = useState(!isTrainer);
 
   const byDay = new Map<string, Meal[]>();
@@ -19,7 +23,7 @@ export default function Meals({ mid, me, isTrainer, names }: Props) {
   return (
     <div className="space-y-6 pt-3">
       {open ? (
-        <MealForm mid={mid} me={me} onClose={isTrainer ? () => setOpen(false) : undefined} />
+        <MealForm mid={mid} me={me} hasPartner={hasPartner} onClose={isTrainer ? () => setOpen(false) : undefined} />
       ) : (
         <button onClick={() => setOpen(true)} className="w-full rounded-2xl border border-dashed border-line py-3 text-sm font-semibold text-mute">
           + 식단 올리기
@@ -35,7 +39,7 @@ export default function Meals({ mid, me, isTrainer, names }: Props) {
       {[...byDay.entries()].map(([day, meals]) => (
         <section key={day}>
           <h2 className="mb-2 text-sm font-bold text-mute">
-            {day === localDay() ? "오늘" : fmtDate(`${day}T00:00`)}
+            {day === localDay() ? "오늘" : fmtDate(dayToDate(day))}
           </h2>
           <ul className="space-y-3">
             {meals
@@ -45,7 +49,8 @@ export default function Meals({ mid, me, isTrainer, names }: Props) {
                   key={m.id}
                   meal={m}
                   url={m.photo_path ? data!.urls[m.photo_path] : undefined}
-                  comments={data!.comments.filter((c) => c.meal_id === m.id)}
+                  comments={comments.filter((c) => c.target_type === "meal" && c.target_id === m.id)}
+                  hasPartner={hasPartner}
                   me={me}
                   isTrainer={isTrainer}
                   names={names}
@@ -79,7 +84,7 @@ function guessType(): MealType {
   return h < 10 ? "breakfast" : h < 15 ? "lunch" : h < 21 ? "dinner" : "snack";
 }
 
-function MealForm({ mid, me, onClose }: { mid: string; me: Profile; onClose?: () => void }) {
+function MealForm({ mid, me, hasPartner, onClose }: { mid: string; me: Profile; hasPartner: boolean; onClose?: () => void }) {
   const qc = useQueryClient();
   const [type, setType] = useState<MealType>(guessType);
   const [day, setDay] = useState(localDay());
@@ -113,7 +118,8 @@ function MealForm({ mid, me, onClose }: { mid: string; me: Profile; onClose?: ()
       note: note.trim() || null,
     });
     setBusy(false);
-    if (error) return setErr("저장하지 못했어요.");
+    if (error) return setErr(errText(error, "저장하지 못했어요."));
+    if (hasPartner) notify(mid, `${MEAL_LABEL[type]} 식단을 올렸어요${note.trim() ? `: ${note.trim()}` : ""}`, "meals");
     setFile(null);
     setPreview(null);
     setNote("");
@@ -188,31 +194,29 @@ function MealCard({
   isTrainer,
   names,
   mid,
+  hasPartner,
 }: {
   meal: Meal;
   url?: string;
-  comments: MealComment[];
+  comments: Comment[];
   me: Profile;
   isTrainer: boolean;
   names: Record<string, string>;
   mid: string;
+  hasPartner: boolean;
 }) {
   const qc = useQueryClient();
-  const [text, setText] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [askDelete, setAskDelete] = useState(false);
 
   const setVerdict = async (v: "good" | "fix") => {
-    await supabase.from("meals").update({ verdict: meal.verdict === v ? null : v }).eq("id", meal.id);
+    const next = meal.verdict === v ? null : v;
+    const { error } = await supabase.from("meals").update({ verdict: next }).eq("id", meal.id);
+    if (!error && next) notify(mid, `${MEAL_LABEL[meal.meal_type]} 식단: ${next === "good" ? "잘했어요 👍" : "보완 필요"}`, "meals");
     qc.invalidateQueries({ queryKey: ["meals", mid] });
   };
 
-  const comment = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!text.trim()) return;
-    setBusy(true);
-    const { error } = await supabase.from("meal_comments").insert({ meal_id: meal.id, author_id: me.id, body: text.trim() });
-    setBusy(false);
-    if (!error) setText("");
+  const remove = async () => {
+    await supabase.from("meals").delete().eq("id", meal.id);
     qc.invalidateQueries({ queryKey: ["meals", mid] });
   };
 
@@ -247,6 +251,7 @@ function MealCard({
               <button
                 key={v}
                 onClick={() => setVerdict(v)}
+                aria-pressed={meal.verdict === v}
                 className={`h-9 flex-1 rounded-lg border text-sm font-semibold ${
                   meal.verdict === v ? "border-accent bg-accent text-white" : "border-line"
                 }`}
@@ -257,27 +262,28 @@ function MealCard({
           </div>
         )}
 
-        {comments.length > 0 && (
-          <ul className="space-y-1.5 border-t border-line pt-3 text-sm">
-            {comments.map((c) => (
-              <li key={c.id}>
-                <b className="mr-1.5">{c.author_id === me.id ? "나" : names[c.author_id] ?? "상대"}</b>
-                <span className="whitespace-pre-wrap">{c.body}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-        <form onSubmit={comment} className="flex gap-2">
-          <input
-            value={text}
-            onChange={(e) => setText(e.target.value)}
+        {hasPartner && (
+          <Comments
+            mid={mid}
+            type="meal"
+            targetId={meal.id}
+            comments={comments}
+            me={me}
+            names={names}
             placeholder={isTrainer ? "코멘트 남기기" : "답글"}
-            className="input h-10 py-0 text-sm"
+            canNotify
           />
-          <button disabled={busy || !text.trim()} className="shrink-0 px-2 text-sm font-semibold text-accent disabled:opacity-40">
-            등록
-          </button>
-        </form>
+        )}
+
+        {meal.author_id === me.id &&
+          (askDelete ? (
+            <div className="flex gap-3 text-sm">
+              <button onClick={remove} className="font-semibold text-red-600">정말 삭제</button>
+              <button onClick={() => setAskDelete(false)} className="text-mute">아니요</button>
+            </div>
+          ) : (
+            <button onClick={() => setAskDelete(true)} className="text-sm text-mute">삭제</button>
+          ))}
       </div>
     </li>
   );

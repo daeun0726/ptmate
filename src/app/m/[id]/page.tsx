@@ -2,19 +2,16 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Chat from "@/components/Chat";
 import Meals from "@/components/Meals";
 import Schedule from "@/components/Schedule";
+import SettingsSheet from "@/components/SettingsSheet";
+import Workouts from "@/components/Workouts";
 import { useAuth, useMe } from "@/components/Providers";
 import { useMembership, useProfiles, useRealtime, useSessions, usage } from "@/lib/queries";
 
-type Tab = "schedule" | "chat" | "meals";
-const TABS: [Tab, string][] = [
-  ["schedule", "일정"],
-  ["chat", "대화"],
-  ["meals", "식단"],
-];
+type Tab = "schedule" | "workout" | "meals" | "chat";
 
 export default function MembershipPage() {
   return (
@@ -32,7 +29,15 @@ function MembershipView() {
   const sessions = useSessions(id);
   const profiles = useProfiles([m.data?.trainer_id, m.data?.member_id]);
   const [tab, setTab] = useState<Tab>("schedule");
-  useRealtime(id);
+  const [settings, setSettings] = useState(false);
+  useRealtime(id, m.data?.trainer_id);
+
+  // 알림을 눌러 들어오면 ?tab= 으로 해당 탭을 연다
+  useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get("tab") as Tab | null;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (t && ["schedule", "workout", "meals", "chat"].includes(t)) setTab(t);
+  }, []);
 
   if (loading || me.isPending || m.isPending) return null;
   if (!session || !me.data)
@@ -44,7 +49,7 @@ function MembershipView() {
   if (!m.data)
     return (
       <p className="pt-20 text-center text-sm text-mute">
-        볼 수 없는 PT예요. <Link href="/" className="text-accent">홈으로</Link>
+        볼 수 없는 PT예요. <Link href="/?list" className="text-accent">홈으로</Link>
       </p>
     );
 
@@ -52,49 +57,86 @@ function MembershipView() {
   const isTrainer = ms.trainer_id === me.data.id;
   const partnerId = isTrainer ? ms.member_id : ms.trainer_id;
   const partner = partnerId ? profiles.data?.[partnerId] : null;
+  const solo = !partnerId;
   const u = usage(ms, sessions.data ?? []);
   const names = Object.fromEntries(Object.values(profiles.data ?? {}).map((p) => [p.id, p.name]));
+  const title = isTrainer
+    ? ms.member_label || partner?.name || "회원"
+    : `${ms.trainer_label || partner?.name || "내"} PT`;
+
+  const tabs: [Tab, string][] = [
+    ["schedule", "일정"],
+    ["workout", "운동"],
+    ["meals", "식단"],
+    ...(solo ? [] : ([["chat", "대화"]] as [Tab, string][])),
+  ];
+  const current = solo && tab === "chat" ? "schedule" : tab;
 
   return (
     <div className="pb-20">
       <header className="sticky top-0 z-10 -mx-5 bg-paper/95 px-5 pt-1 pb-3 backdrop-blur">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            {isTrainer && (
-              <Link href="/" className="text-sm text-mute">
-                ← 회원 목록
-              </Link>
-            )}
-            <h1 className="truncate text-xl font-bold">
-              {isTrainer ? ms.member_label : `${partner?.name ?? "트레이너"} 트레이너`}
-            </h1>
+            <Link href="/?list" className="text-sm text-mute">
+              ← {isTrainer ? "회원 목록" : "홈"}
+            </Link>
+            <h1 className="truncate text-xl font-bold">{title}</h1>
           </div>
-          <div className="tabular rounded-xl bg-ink px-3 py-1.5 text-right text-paper">
+          <button
+            onClick={() => setSettings(true)}
+            className="tabular shrink-0 rounded-xl bg-ink px-3 py-1.5 text-right text-paper"
+            aria-label="PT 정보와 설정"
+          >
             <span className="text-lg font-bold">{u.remaining}</span>
             <span className="text-xs opacity-70"> / {u.total}회</span>
-          </div>
+            <span className="block text-[10px] opacity-60">설정 ›</span>
+          </button>
         </div>
-        {isTrainer && !ms.member_id && (
-          <p className="mt-2 rounded-xl bg-accent-soft px-3 py-2 text-sm">
-            아직 회원이 연결되지 않았어요. 초대 코드 <b className="tabular">{ms.invite_code}</b>를 보내 주세요.
+        {solo && (
+          <button
+            onClick={() => setSettings(true)}
+            className="mt-2 w-full rounded-xl bg-accent-soft px-3 py-2 text-left text-sm"
+          >
+            {isTrainer ? (
+              <>
+                아직 회원이 연결되지 않았어요. 초대 코드 <b className="tabular">{ms.invite_code}</b>를 보내 주세요.
+              </>
+            ) : (
+              <>
+                혼자 기록 중이에요. <b>트레이너 초대하기 ›</b>
+              </>
+            )}
+          </button>
+        )}
+        {u.remaining <= 2 && (
+          <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            {u.remaining === 0 ? "등록한 횟수를 다 썼어요." : `${u.remaining}회 남았어요.`} 설정에서 재등록할 수 있어요.
           </p>
         )}
       </header>
 
-      {tab === "schedule" && <Schedule membership={ms} me={me.data} isTrainer={isTrainer} names={names} />}
-      {tab === "chat" && <Chat mid={id} me={me.data} names={names} />}
-      {tab === "meals" && <Meals mid={id} me={me.data} isTrainer={isTrainer} names={names} />}
+      {current === "schedule" && (
+        <Schedule membership={ms} me={me.data} isTrainer={isTrainer} solo={solo} names={names} />
+      )}
+      {current === "workout" && <Workouts mid={id} me={me.data} isTrainer={isTrainer} names={names} />}
+      {current === "meals" && <Meals mid={id} me={me.data} isTrainer={isTrainer} names={names} />}
+      {current === "chat" && <Chat mid={id} me={me.data} names={names} />}
+
+      {settings && (
+        <SettingsSheet membership={ms} me={me.data} isTrainer={isTrainer} usage={u} onClose={() => setSettings(false)} />
+      )}
 
       <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-paper/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
         <ul className="mx-auto flex max-w-md">
-          {TABS.map(([k, label]) => (
+          {tabs.map(([k, label]) => (
             <li key={k} className="flex-1">
               <button
                 onClick={() => {
                   setTab(k);
                   window.scrollTo(0, 0);
                 }}
-                className={`h-14 w-full text-sm font-semibold ${tab === k ? "text-accent" : "text-mute"}`}
+                aria-current={current === k ? "page" : undefined}
+                className={`h-14 w-full text-sm font-semibold ${current === k ? "text-accent" : "text-mute"}`}
               >
                 {label}
               </button>

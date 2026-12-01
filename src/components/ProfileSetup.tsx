@@ -40,7 +40,7 @@ export default function ProfileSetup() {
         <div className="grid grid-cols-2 gap-3">
           {(
             [
-              ["member", "회원", "PT를 받아요"],
+              ["member", "회원", "PT를 받아요 · 혼자 써도 돼요"],
               ["trainer", "트레이너", "PT를 진행해요"],
             ] as const
           ).map(([r, label, sub]) => (

@@ -3,7 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { fmtDate, fmtTime } from "@/lib/format";
-import { useMessages } from "@/lib/queries";
+import { notify, useMessages } from "@/lib/queries";
 import { supabase } from "@/lib/supabase";
 import type { Message, Profile } from "@/lib/types";
 
@@ -37,6 +37,7 @@ export default function Chat({ mid, me, names }: { mid: string; me: Profile; nam
     const { error } = await supabase.from("messages").insert({ membership_id: mid, sender_id: me.id, body });
     setSending(false);
     if (error) setText(body);
+    else notify(mid, body, "chat");
     qc.invalidateQueries({ queryKey: ["messages", mid] });
   };
 
