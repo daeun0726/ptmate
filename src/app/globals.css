@@ -1,0 +1,47 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #16181d;
+  --color-paper: #f6f5f1;
+  --color-line: #e4e2dc;
+  --color-mute: #8a877f;
+  --color-accent: #2f6b4f;
+  --color-accent-soft: #e3eee7;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo",
+    "Pretendard", "Malgun Gothic", system-ui, sans-serif;
+}
+
+html,
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  -webkit-tap-highlight-color: transparent;
+}
+
+input,
+textarea,
+select {
+  font-size: 16px; /* iOS 확대 방지 */
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@layer components {
+  .input {
+    @apply w-full rounded-xl border border-line bg-white px-3.5 py-2.5 outline-none focus:border-accent;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex min-h-12 items-center justify-center rounded-xl border border-line bg-white px-4 font-semibold disabled:opacity-50;
+  }
+  .btn-pri {
+    @apply inline-flex min-h-12 items-center justify-center rounded-xl bg-accent px-4 font-semibold text-white disabled:opacity-50;
+  }
+  .card {
+    @apply rounded-2xl bg-white;
+  }
+}
