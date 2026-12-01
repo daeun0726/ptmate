@@ -16,7 +16,7 @@ export default function Login() {
     setErr("");
     const { error } = await supabase.auth.signInWithOtp({
       email: email.trim(),
-      options: { shouldCreateUser: true },
+      options: { shouldCreateUser: true, emailRedirectTo: window.location.origin },
     });
     setBusy(false);
     if (error) setErr(error.message.includes("rate") ? "잠시 후 다시 시도해 주세요." : error.message);
@@ -61,9 +61,11 @@ export default function Login() {
         </form>
       ) : (
         <form onSubmit={verify} className="mt-10 space-y-3">
-          <p className="text-sm">
-            <b>{email}</b>로 보낸 6자리 코드를 입력하세요.
+          <p className="text-sm leading-relaxed">
+            <b>{email}</b>로 로그인 메일을 보냈어요. 메일의 <b>링크를 누르면</b> 바로 로그인돼요.
+            메일에 6자리 코드가 있다면 아래에 입력해도 돼요.
           </p>
+          <p className="text-xs text-mute">메일이 안 보이면 스팸함도 확인해 주세요.</p>
           <input
             inputMode="numeric"
             autoComplete="one-time-code"
