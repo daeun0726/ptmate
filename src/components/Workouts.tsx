@@ -54,7 +54,7 @@ export default function Workouts({ mid, me, isTrainer, names }: Props) {
                 <li key={w.id} className="card overflow-hidden">
                   <button onClick={() => setOpenId(open ? null : w.id)} className="flex w-full items-center gap-3 px-4 py-3.5 text-left">
                     <span
-                      className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-bold ${w.kind === "pt" ? "bg-accent text-white" : "bg-line"}`}
+                      className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-bold ${w.kind === "pt" ? "bg-ink text-white" : "bg-paper"}`}
                     >
                       {w.kind === "pt" ? "PT" : "개인"}
                     </span>
@@ -64,7 +64,7 @@ export default function Workouts({ mid, me, isTrainer, names }: Props) {
                         {w.exercises.map((e) => e.name).join(", ") || "메모만 있음"}
                       </p>
                     </div>
-                    {cs.length > 0 && <span className="text-xs text-accent">코멘트 {cs.length}</span>}
+                    {cs.length > 0 && <span className="text-xs text-mute">코멘트 {cs.length}</span>}
                   </button>
                   {open && (
                     <div className="space-y-3 border-t border-line px-4 py-3 text-sm">
@@ -198,7 +198,7 @@ function HomeworkList({ mid, me, isTrainer, hasPartner }: { mid: string; me: Pro
           </div>
         )
       ) : (
-        <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-white">
+        <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-white">
           {data.map((h) => (
             <li key={h.id} className="flex items-center gap-3 px-4 py-3">
               <input

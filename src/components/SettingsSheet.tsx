@@ -84,7 +84,7 @@ export default function SettingsSheet({
       <div
         role="dialog"
         aria-label="PT 정보와 설정"
-        className="mx-auto max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-paper p-6 pb-[max(env(safe-area-inset-bottom),1.5rem)]"
+        className="mx-auto max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white p-6 pb-[max(env(safe-area-inset-bottom),1.5rem)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-5 flex items-center justify-between">
@@ -189,7 +189,7 @@ export default function SettingsSheet({
               </p>
               {canEditPolicy ? (
                 <>
-                  <label className="flex items-center justify-between rounded-xl bg-white px-4 py-3 text-sm">
+                  <label className="flex items-center justify-between rounded-lg bg-paper px-4 py-3 text-sm">
                     <span>늦은 취소 시 1회 차감</span>
                     <input
                       type="checkbox"
@@ -199,12 +199,12 @@ export default function SettingsSheet({
                     />
                   </label>
                   {charge && (
-                    <label className="flex items-center justify-between rounded-xl bg-white px-4 py-3 text-sm">
+                    <label className="flex items-center justify-between rounded-lg bg-paper px-4 py-3 text-sm">
                       <span>기준 시간</span>
                       <select
                         value={hours}
                         onChange={(e) => setHours(Number(e.target.value))}
-                        className="rounded-lg border border-line bg-paper px-2 py-1"
+                        className="rounded-md border border-line bg-white px-2 py-1"
                       >
                         {[3, 6, 12, 24, 48].map((h) => (
                           <option key={h} value={h}>
@@ -231,7 +231,7 @@ export default function SettingsSheet({
           {!partnerId && m.created_by === me.id && (
             <div className="pt-2 text-center">
               {confirmDelete ? (
-                <div className="space-y-2 rounded-xl bg-white p-4 text-sm">
+                <div className="space-y-2 rounded-lg border border-line p-4 text-sm">
                   <p>이 PT와 모든 기록(일정, 운동, 식단)을 삭제할까요? 되돌릴 수 없어요.</p>
                   <div className="flex gap-2">
                     <button onClick={() => setConfirmDelete(false)} className="btn flex-1">
@@ -289,7 +289,7 @@ function PushToggle({ me }: { me: Profile }) {
                 setErr(errText(e, "알림을 켜지 못했어요."));
               }
             }}
-            className={`h-9 rounded-lg px-3 text-sm font-semibold ${state === "on" ? "border border-line bg-white" : "bg-accent text-white"}`}
+            className={`h-9 rounded-lg px-3 text-sm font-semibold ${state === "on" ? "border border-line bg-white" : "bg-ink text-white"}`}
           >
             {state === "on" ? "끄기" : "알림 켜기"}
           </button>

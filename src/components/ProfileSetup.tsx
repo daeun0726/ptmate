@@ -48,7 +48,7 @@ export default function ProfileSetup() {
               type="button"
               key={r}
               onClick={() => setRole(r)}
-              className={`rounded-2xl border-2 p-4 text-left ${role === r ? "border-accent bg-accent-soft" : "border-line bg-white"}`}
+              className={`rounded-xl border-2 p-4 text-left ${role === r ? "border-ink bg-white" : "border-line bg-white"}`}
             >
               <p className="font-bold">{label}</p>
               <p className="text-sm text-mute">{sub}</p>

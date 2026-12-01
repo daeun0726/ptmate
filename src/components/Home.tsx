@@ -115,13 +115,13 @@ function MemberHome() {
       <div className="grid grid-cols-2 gap-2">
         <button
           onClick={() => setMode("create")}
-          className={`h-11 rounded-xl text-sm font-semibold ${mode === "create" ? "bg-ink text-paper" : "bg-white"}`}
+          className={`h-11 rounded-lg border text-sm font-semibold ${mode === "create" ? "border-ink bg-ink text-white" : "border-line bg-white"}`}
         >
           내 PT 만들기
         </button>
         <button
           onClick={() => setMode("join")}
-          className={`h-11 rounded-xl text-sm font-semibold ${mode === "join" ? "bg-ink text-paper" : "bg-white"}`}
+          className={`h-11 rounded-lg border text-sm font-semibold ${mode === "join" ? "border-ink bg-ink text-white" : "border-line bg-white"}`}
         >
           초대 코드로 연결
         </button>

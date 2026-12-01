@@ -140,7 +140,7 @@ function MealForm({ mid, me, hasPartner, onClose }: { mid: string; me: Profile; 
             type="button"
             key={t}
             onClick={() => setType(t)}
-            className={`h-10 rounded-lg text-sm font-semibold ${type === t ? "bg-ink text-paper" : "bg-paper text-mute"}`}
+            className={`h-10 rounded-lg text-sm font-semibold ${type === t ? "bg-ink text-white" : "bg-paper text-mute"}`}
           >
             {MEAL_LABEL[t]}
           </button>
@@ -231,7 +231,7 @@ function MealCard({
           {meal.verdict && (
             <span
               className={`ml-auto rounded-md px-2 py-0.5 text-xs font-bold ${
-                meal.verdict === "good" ? "bg-accent-soft text-accent" : "bg-amber-100 text-amber-800"
+                meal.verdict === "good" ? "bg-ink text-white" : "border border-ink text-ink"
               }`}
             >
               {meal.verdict === "good" ? "잘했어요" : "보완 필요"}
@@ -253,7 +253,7 @@ function MealCard({
                 onClick={() => setVerdict(v)}
                 aria-pressed={meal.verdict === v}
                 className={`h-9 flex-1 rounded-lg border text-sm font-semibold ${
-                  meal.verdict === v ? "border-accent bg-accent text-white" : "border-line"
+                  meal.verdict === v ? "border-ink bg-ink text-white" : "border-line"
                 }`}
               >
                 {label}

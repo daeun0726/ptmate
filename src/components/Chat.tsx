@@ -57,14 +57,14 @@ export default function Chat({ mid, me, names }: { mid: string; me: Profile; nam
             <li key={m.id}>
               {showDay && <p className="my-4 text-center text-xs text-mute">{day}</p>}
               {m.kind === "system" ? (
-                <p className="mx-auto w-fit max-w-[90%] rounded-full bg-line/70 px-3 py-1 text-center text-xs">
+                <p className="mx-auto w-fit max-w-[90%] rounded-md bg-paper px-2.5 py-1 text-center text-xs text-mute">
                   {names[m.sender_id] ?? ""} · {m.body}
                 </p>
               ) : (
                 <div className={`flex items-end gap-1.5 ${mine ? "flex-row-reverse" : ""}`}>
                   <div
                     className={`max-w-[78%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 ${
-                      mine ? "rounded-br-md bg-accent text-white" : "rounded-bl-md bg-white"
+                      mine ? "rounded-br-sm bg-ink text-white" : "rounded-bl-sm bg-paper"
                     } ${m.id.startsWith("tmp-") ? "opacity-60" : ""}`}
                   >
                     {m.body}
@@ -79,7 +79,7 @@ export default function Chat({ mid, me, names }: { mid: string; me: Profile; nam
       <div ref={bottom} />
       <form
         onSubmit={send}
-        className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-10 border-t border-line bg-paper/95 backdrop-blur"
+        className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-10 border-t border-line bg-white/95 backdrop-blur"
       >
         <div className="mx-auto flex max-w-md items-end gap-2 px-4 py-2">
           <textarea

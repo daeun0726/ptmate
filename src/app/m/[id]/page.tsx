@@ -74,7 +74,7 @@ function MembershipView() {
 
   return (
     <div className="pb-20">
-      <header className="sticky top-0 z-10 -mx-5 bg-paper/95 px-5 pt-1 pb-3 backdrop-blur">
+      <header className="sticky top-0 z-10 -mx-5 border-b border-line bg-white/95 px-5 pt-1 pb-3 backdrop-blur">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <Link href="/?list" className="text-sm text-mute">
@@ -84,7 +84,7 @@ function MembershipView() {
           </div>
           <button
             onClick={() => setSettings(true)}
-            className="tabular shrink-0 rounded-xl bg-ink px-3 py-1.5 text-right text-paper"
+            className="tabular shrink-0 rounded-lg bg-ink px-3 py-1.5 text-right text-white"
             aria-label="PT 정보와 설정"
           >
             <span className="text-lg font-bold">{u.remaining}</span>
@@ -95,7 +95,7 @@ function MembershipView() {
         {solo && (
           <button
             onClick={() => setSettings(true)}
-            className="mt-2 w-full rounded-xl bg-accent-soft px-3 py-2 text-left text-sm"
+            className="mt-2 w-full rounded-lg bg-paper px-3 py-2 text-left text-sm"
           >
             {isTrainer ? (
               <>
@@ -109,7 +109,7 @@ function MembershipView() {
           </button>
         )}
         {u.remaining <= 2 && (
-          <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <p className="mt-2 rounded-lg bg-paper px-3 py-2 text-sm font-medium">
             {u.remaining === 0 ? "등록한 횟수를 다 썼어요." : `${u.remaining}회 남았어요.`} 설정에서 재등록할 수 있어요.
           </p>
         )}
@@ -126,7 +126,7 @@ function MembershipView() {
         <SettingsSheet membership={ms} me={me.data} isTrainer={isTrainer} usage={u} onClose={() => setSettings(false)} />
       )}
 
-      <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-paper/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+      <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
         <ul className="mx-auto flex max-w-md">
           {tabs.map(([k, label]) => (
             <li key={k} className="flex-1">

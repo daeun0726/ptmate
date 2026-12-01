@@ -56,7 +56,7 @@ export default function Schedule({ membership: m, me, isTrainer, solo, names }: 
 
   return (
     <div className="space-y-8 pt-3">
-      {err && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{err}</p>}
+      {err && <p className="rounded-lg border border-ink px-3 py-2 text-sm">{err}</p>}
 
       {(proposals.length > 0 || cancelReqs.length > 0) && (
         <section>
@@ -65,8 +65,8 @@ export default function Schedule({ membership: m, me, isTrainer, solo, names }: 
             {proposals.map((s) => {
               const mine = s.proposed_by === me.id;
               return (
-                <li key={s.id} className="card border-l-4 border-accent p-4">
-                  <p className="text-xs font-semibold text-accent">{mine ? "보낸 제안" : "받은 제안"}</p>
+                <li key={s.id} className="card border-l-4 border-l-ink p-4">
+                  <p className="text-xs font-semibold text-mute">{mine ? "보낸 제안" : "받은 제안"}</p>
                   <p className="mt-0.5 font-semibold">{fmtDateTime(s.starts_at)}</p>
                   <p className="text-sm text-mute">
                     {who(s.proposed_by)} 제안 · {s.duration_min}분{s.note ? ` · ${s.note}` : ""}
@@ -110,14 +110,14 @@ export default function Schedule({ membership: m, me, isTrainer, solo, names }: 
               const mine = s.cancel_requested_by === me.id;
               const willCharge = s.late_cancel && m.late_cancel_charge && s.cancel_requested_by === m.member_id;
               return (
-                <li key={s.id} className="card border-l-4 border-amber-500 p-4">
-                  <p className="text-xs font-semibold text-amber-700">{mine ? "보낸 취소 요청" : "받은 취소 요청"}</p>
+                <li key={s.id} className="card border-l-4 border-l-ink p-4">
+                  <p className="text-xs font-semibold text-mute">{mine ? "보낸 취소 요청" : "받은 취소 요청"}</p>
                   <p className="mt-0.5 font-semibold">{fmtDateTime(s.starts_at)}</p>
                   <p className="text-sm text-mute">
                     {who(s.cancel_requested_by)} 취소 요청{s.cancel_reason ? ` · ${s.cancel_reason}` : ""}
                   </p>
                   {willCharge && (
-                    <p className="mt-1 text-sm text-amber-800">
+                    <p className="mt-1 text-sm font-semibold">
                       {m.late_cancel_hours}시간 이내 취소라 승인되면 1회 차감돼요.
                     </p>
                   )}
@@ -209,12 +209,12 @@ export default function Schedule({ membership: m, me, isTrainer, solo, names }: 
             지난 PT {past.length}회 {showPast ? "접기" : "보기"}
           </button>
           {showPast && (
-            <ul className="mt-2 divide-y divide-line rounded-2xl bg-white text-sm">
+            <ul className="mt-2 divide-y divide-line rounded-xl border border-line bg-white text-sm">
               {past.map((s, i) => (
                 <li key={s.id} className="flex justify-between gap-3 px-4 py-3">
                   <span>
                     {fmtDateTime(s.starts_at)}
-                    {s.status === "cancelled" && <span className="ml-1.5 text-amber-700">늦은 취소</span>}
+                    {s.status === "cancelled" && <span className="ml-1.5 text-mute">늦은 취소</span>}
                   </span>
                   <span className="tabular text-mute">{m.used_before + past.length - i}회차</span>
                 </li>
@@ -252,8 +252,8 @@ function UpcomingItem({
   return (
     <li className="card p-4">
       <div className="flex items-start gap-3">
-        <div className="tabular w-14 shrink-0 rounded-xl bg-accent-soft py-2 text-center">
-          <p className="text-xs text-accent">{dd === 0 ? "오늘" : `D-${dd}`}</p>
+        <div className="tabular w-14 shrink-0 rounded-lg bg-paper py-2 text-center">
+          <p className="text-xs text-mute">{dd === 0 ? "오늘" : `D-${dd}`}</p>
           <p className="font-bold">{fmtTime(s.starts_at)}</p>
         </div>
         <div className="min-w-0 flex-1">
@@ -274,7 +274,7 @@ function UpcomingItem({
             <>
               <p>상대가 승인하면 취소돼요.</p>
               {lateWarn && (
-                <p className="text-amber-800">
+                <p className="font-semibold">
                   시작 {m.late_cancel_hours}시간 이내라 승인되면 1회 차감돼요.
                 </p>
               )}
@@ -290,7 +290,7 @@ function UpcomingItem({
             <button
               disabled={busy}
               onClick={() => onCancel(reason.trim())}
-              className="h-10 flex-1 rounded-lg bg-red-600 font-semibold text-white disabled:opacity-50"
+              className="h-10 flex-1 rounded-lg bg-ink font-semibold text-white disabled:opacity-40"
             >
               {solo ? "일정 취소" : "취소 요청 보내기"}
             </button>
@@ -333,8 +333,8 @@ function OpenSlots({ slots, busyId, onBook }: { slots: Slot[]; busyId: string | 
                   <button
                     key={sl.id}
                     onClick={() => setPick(pick?.id === sl.id ? null : sl)}
-                    className={`tabular h-10 rounded-lg px-3.5 text-sm font-semibold ${
-                      pick?.id === sl.id ? "bg-accent text-white" : "bg-white"
+                    className={`tabular h-10 rounded-lg border px-3.5 text-sm font-semibold ${
+                      pick?.id === sl.id ? "border-ink bg-ink text-white" : "border-line bg-white"
                     }`}
                   >
                     {fmtTime(sl.starts_at)}
@@ -431,7 +431,7 @@ function ManageSlots({ trainerId, slots }: { trainerId: string; slots: Slot[] })
               <div className="flex flex-wrap gap-1.5">
                 {list.map((sl) =>
                   sl.session_id ? (
-                    <span key={sl.id} className="tabular rounded-lg bg-accent-soft px-2.5 py-1.5 text-sm text-accent">
+                    <span key={sl.id} className="tabular rounded-lg bg-ink px-2.5 py-1.5 text-sm text-white">
                       {fmtTime(sl.starts_at)} 예약됨
                     </span>
                   ) : (
