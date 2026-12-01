@@ -1,6 +1,8 @@
 "use client";
 
+import { Dumbbell } from "lucide-react";
 import { useState } from "react";
+import { Button, ErrorText, Field, inputCls } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
 
 export default function Login() {
@@ -27,62 +29,78 @@ export default function Login() {
     e.preventDefault();
     setBusy(true);
     setErr("");
-    const { error } = await supabase.auth.verifyOtp({
-      email: email.trim(),
-      token: code.trim(),
-      type: "email",
-    });
+    const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: "email" });
     setBusy(false);
     if (error) setErr("코드가 맞지 않거나 만료됐어요.");
   };
 
   return (
-    <div className="pt-16">
-      <h1 className="text-3xl font-bold">PT메이트</h1>
-      <p className="mt-2 text-mute">트레이너와 일정, 대화, 식단을 한곳에서.</p>
-
-      {step === "email" ? (
-        <form onSubmit={send} className="mt-10 space-y-3">
-          <label className="block">
-            <span className="mb-1.5 block text-sm font-medium">이메일</span>
-            <input
-              type="email"
-              required
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="input"
-              placeholder="you@example.com"
-            />
-          </label>
-          <button disabled={busy} className="btn-pri w-full">
-            {busy ? "보내는 중…" : "로그인 코드 받기"}
-          </button>
-        </form>
-      ) : (
-        <form onSubmit={verify} className="mt-10 space-y-3">
-          <p className="text-sm leading-relaxed">
-            <b>{email}</b>로 로그인 메일을 보냈어요. 메일의 <b>링크를 누르면</b> 바로 로그인돼요.
-            메일에 6자리 코드가 있다면 아래에 입력해도 돼요.
-          </p>
-          <p className="text-xs text-mute">메일이 안 보이면 스팸함도 확인해 주세요.</p>
-          <input
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            required
-            value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 8))}
-            className="input tabular text-center text-2xl tracking-[0.4em]"
-          />
-          <button disabled={busy || code.length < 6} className="btn-pri w-full">
+    <form onSubmit={step === "email" ? send : verify} className="flex min-h-dvh flex-col pt-[calc(env(safe-area-inset-top)+64px)]">
+      <div className="flex-1">
+        {step === "email" ? (
+          <>
+            <div className="mb-6 flex size-12 items-center justify-center rounded-xl bg-ink text-white">
+              <Dumbbell className="size-6" />
+            </div>
+            <h1 className="text-[26px] leading-snug font-bold">
+              트레이너와 일정, 운동,
+              <br />
+              식단을 한곳에서
+            </h1>
+            <p className="mt-2 text-[15px] text-mute">이메일로 바로 시작할 수 있어요.</p>
+            <div className="mt-10">
+              <Field label="이메일">
+                <input
+                  type="email"
+                  required
+                  autoFocus
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className={inputCls}
+                  placeholder="you@example.com"
+                />
+              </Field>
+            </div>
+          </>
+        ) : (
+          <>
+            <h1 className="text-[26px] leading-snug font-bold">메일을 확인해 주세요</h1>
+            <p className="mt-2 text-[15px] leading-relaxed text-mute">
+              <b className="font-semibold text-ink">{email}</b>로 로그인 메일을 보냈어요. 메일의 링크를 누르거나, 메일에 있는 6자리
+              코드를 입력하세요.
+            </p>
+            <div className="mt-10">
+              <Field label="인증 코드" hint="메일이 안 보이면 스팸함도 확인해 주세요.">
+                <input
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  autoFocus
+                  required
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 8))}
+                  className={`${inputCls} tabular text-center text-xl tracking-[0.4em]`}
+                />
+              </Field>
+              <button type="button" onClick={() => setStep("email")} className="mt-4 text-sm text-mute underline underline-offset-2">
+                이메일 다시 입력
+              </button>
+            </div>
+          </>
+        )}
+        <ErrorText>{err}</ErrorText>
+      </div>
+      <div className="sticky bottom-0 bg-white pt-3 pb-[max(env(safe-area-inset-bottom),20px)]">
+        {step === "email" ? (
+          <Button block disabled={busy || !email.includes("@")}>
+            {busy ? "보내는 중…" : "로그인 메일 받기"}
+          </Button>
+        ) : (
+          <Button block disabled={busy || code.length < 6}>
             {busy ? "확인 중…" : "로그인"}
-          </button>
-          <button type="button" onClick={() => setStep("email")} className="w-full py-2 text-sm text-mute">
-            이메일 다시 입력
-          </button>
-        </form>
-      )}
-      {err && <p className="mt-3 text-sm text-red-600">{err}</p>}
-    </div>
+          </Button>
+        )}
+      </div>
+    </form>
   );
 }

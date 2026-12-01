@@ -22,7 +22,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="ko" className="h-full antialiased">
       <body className="min-h-full">
         <Providers>
-          <main className="mx-auto min-h-dvh max-w-md px-5 pt-[max(env(safe-area-inset-top),1.25rem)] pb-10">
+          <main className="mx-auto min-h-dvh max-w-md px-5">
             {children}
           </main>
         </Providers>
