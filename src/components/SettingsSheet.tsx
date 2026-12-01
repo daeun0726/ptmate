@@ -169,6 +169,9 @@ export default function SettingsSheet({ membership: m, me, isTrainer, usage: u, 
       <Divider />
       <PushToggle me={me} />
 
+      <Divider />
+      <PasswordSection />
+
       {!partnerId && m.created_by === me.id && (
         <>
           <Divider />
@@ -228,6 +231,30 @@ function PushToggle({ me }: { me: Profile }) {
         )}
       </div>
       <ErrorText>{err}</ErrorText>
+    </Section>
+  );
+}
+
+/** 메일 링크로 가입했던 사람도 여기서 비밀번호를 정하면 다음부터 비밀번호로 로그인할 수 있다 */
+function PasswordSection() {
+  const [pw, setPw] = useState("");
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  return (
+    <Section title="비밀번호">
+      <p className="mb-3 text-[13px] leading-relaxed text-mute">다음 로그인 때 쓸 비밀번호를 정하거나 바꿔요.</p>
+      <div className="flex gap-2">
+        <input type="password" autoComplete="new-password" minLength={6} value={pw} onChange={(e) => setPw(e.target.value)}
+          placeholder="새 비밀번호 (6자 이상)" className={inputCls} aria-label="새 비밀번호" />
+        <Button size="md" className="h-12" disabled={busy || pw.length < 6} onClick={async () => {
+          setBusy(true);
+          const { error } = await supabase.auth.updateUser({ password: pw });
+          setBusy(false);
+          setMsg(error ? "바꾸지 못했어요. 다시 시도해 주세요." : "비밀번호를 저장했어요.");
+          if (!error) setPw("");
+        }}>저장</Button>
+      </div>
+      {msg && <p className="mt-2 text-[13px]">{msg}</p>}
     </Section>
   );
 }
